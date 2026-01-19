@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matrix 3D Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #ui-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        #ui-container.hidden {
+            opacity: 0;
+        }
+
+        #ui-container.hidden .controls,
+        #ui-container.hidden .drop-zone,
+        #ui-container.hidden .info {
+            pointer-events: none;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            padding: 20px 30px;
+            background: rgba(0, 20, 0, 0.8);
+            border: 1px solid #0f0;
+            border-radius: 10px;
+            pointer-events: auto;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+        }
+
+        .controls button {
+            background: transparent;
+            border: 1px solid #0f0;
+            color: #0f0;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+
+        .controls button:hover {
+            background: #0f0;
+            color: #000;
+            box-shadow: 0 0 15px #0f0;
+        }
+
+        .controls input[type="file"] {
+            display: none;
+        }
+
+        .controls label {
+            background: transparent;
+            border: 1px solid #0f0;
+            color: #0f0;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+
+        .controls label:hover {
+            background: #0f0;
+            color: #000;
+            box-shadow: 0 0 15px #0f0;
+        }
+
+        .controls input[type="range"] {
+            -webkit-appearance: none;
+            width: 100px;
+            height: 6px;
+            background: #030;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .controls input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #0f0;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px #0f0;
+        }
+
+        .drop-zone {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 400px;
+            height: 200px;
+            border: 2px dashed #0f0;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #0f0;
+            font-size: 18px;
+            text-align: center;
+            pointer-events: auto;
+            transition: all 0.3s ease;
+            background: rgba(0, 20, 0, 0.5);
+        }
+
+        .drop-zone.active {
+            border-color: #0f0;
+            background: rgba(0, 255, 0, 0.1);
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.5);
+        }
+
+        .drop-zone.has-audio {
+            display: none;
+        }
+
+        .drop-zone p {
+            margin: 10px 0;
+        }
+
+        .drop-zone .formats {
+            font-size: 12px;
+            color: #0a0;
+        }
+
+        .info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #0f0;
+            font-size: 14px;
+            pointer-events: auto;
+        }
+
+        .info .track-name {
+            font-size: 18px;
+            margin-bottom: 5px;
+            text-shadow: 0 0 10px #0f0;
+        }
+
+        .info .time {
+            color: #0a0;
+        }
+
+        #toggle-ui {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 20;
+            background: rgba(0, 20, 0, 0.8);
+            border: 1px solid #0f0;
+            color: #0f0;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+
+        #toggle-ui:hover {
+            background: #0f0;
+            color: #000;
+            box-shadow: 0 0 15px #0f0;
+        }
+
+        .volume-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #0f0;
+        }
+
+        .volume-icon {
+            font-size: 16px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .loading {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+
+    <button id="toggle-ui">Hide UI [H]</button>
+
+    <div id="ui-container">
+        <div class="drop-zone" id="drop-zone">
+            <p>Drop Audio File Here</p>
+            <p>or click to browse</p>
+            <p class="formats">Supports: MP3, WAV, OGG, FLAC, AAC, M4A, WEBM, and more</p>
+        </div>
+
+        <div class="info" id="info" style="display: none;">
+            <div class="track-name" id="track-name"></div>
+            <div class="time" id="time-display">0:00 / 0:00</div>
+        </div>
+
+        <div class="controls" id="controls" style="display: none;">
+            <button id="play-btn">Play</button>
+            <button id="stop-btn">Stop</button>
+            <input type="file" id="file-input" accept="audio/*">
+            <label for="file-input">Load File</label>
+            <div class="volume-container">
+                <span class="volume-icon">🔊</span>
+                <input type="range" id="volume" min="0" max="1" step="0.01" value="0.7">
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="visualizer.js"></script>
+</body>
+</html>
